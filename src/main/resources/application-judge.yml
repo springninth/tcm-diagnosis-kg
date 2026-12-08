@@ -1,0 +1,67 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: zyzstp-cloud-judge
+
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:file:./data/zyzstp_judge;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;NON_KEYWORDS=USER,VALUE;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
+    username: sa
+    password: ${DB_PASSWORD:}
+    redis:
+      repositories:
+        enabled: false
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 100MB
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: org.blsys.zyzstp.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+jwt:
+  secret: ${JWT_SECRET:replace-with-a-secret-at-least-32-characters}
+  expiration: 86400000
+  header: Authorization
+  token-prefix: "Bearer "
+
+logging:
+  level:
+    root: INFO
+    org.blsys.zyzstp: INFO
+    com.baomidou.mybatisplus: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n"
+  file:
+    name: logs/zyzstp-cloud.log
+    max-size: 100MB
+    max-history: 30
+
+app:
+  database-bootstrap:
+    scripts: db/h2_judge_schema.sql
+  case-anonymization:
+    enabled: true
+    mask-patient-name: true
+    mask-phone: true
+    mask-id-card: true
+  storage:
+    upload-path: ./uploads/
+    case-attachment-path: ./uploads/cases/
+  knowledge-graph:
+    csv-path: ./data/knowledge_graph.csv
+    sync-on-startup: false

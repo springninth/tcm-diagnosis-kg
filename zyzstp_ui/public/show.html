@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>望闻问智 — 中医临床教学与智能诊疗一体化云平台</title>
+<style>
+:root{
+  --blue:#2563eb;--blue2:#3b82f6;--purple:#7c3aed;--purple2:#a78bfa;
+  --gold:#b8860b;--gold2:#d4a745;--green:#059669;--green2:#34d399;
+  --red:#dc2626;--bg:#f1f4f9;--surface:#fff;--text:#111827;
+  --text2:#6b7280;--text3:#9ca3af;--border:#e5e7eb;
+  --shadow:0 2px 16px rgba(0,0,0,.05);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);overflow:hidden;width:100vw;height:100vh;user-select:none;}
+
+#particle-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+#progress-bar{position:fixed;top:0;left:0;right:0;height:4px;z-index:1000;background:var(--border);}
+#progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));width:0%;transition:width .3s linear;}
+
+#top-info{position:fixed;top:16px;left:28px;z-index:1000;display:flex;align-items:center;gap:14px;font-size:.85rem;letter-spacing:.04em;color:var(--text2);font-weight:500;}
+#step-indicator{color:var(--blue);font-weight:800;font-size:1.1rem;}
+#phase-label{padding:3px 12px;border-radius:12px;font-size:.75rem;letter-spacing:.06em;background:var(--surface);border:1px solid var(--border);color:var(--text2);}
+
+#step-dots{position:fixed;right:20px;top:50%;transform:translateY(-50%);z-index:1000;display:flex;flex-direction:column;gap:8px;}
+.step-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:all .35s;cursor:pointer;}
+.step-dot.active{background:var(--blue);box-shadow:0 0 8px rgba(37,99,235,.4);transform:scale(1.6);}
+.step-dot.past{background:rgba(37,99,235,.35);}
+
+#controls{position:fixed;bottom:28px;right:28px;z-index:1000;display:flex;gap:10px;}
+#controls button{background:var(--surface);border:1px solid var(--border);color:var(--text2);font-size:.8rem;padding:7px 16px;border-radius:22px;cursor:pointer;letter-spacing:.04em;transition:all .25s;box-shadow:var(--shadow);}
+#controls button:hover{background:rgba(37,99,235,.06);border-color:var(--blue);color:var(--blue);}
+#controls button.active-ctrl{background:rgba(37,99,235,.12);border-color:var(--blue);color:var(--blue);}
+
+#stage{position:relative;width:100vw;height:100vh;overflow:hidden;z-index:1;}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:44px 70px;opacity:0;pointer-events:none;}
+.scene.active{opacity:1;pointer-events:auto;}
+.scene-inner{max-width:1200px;width:100%;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;}
+
+.scene-label{font-size:1.5rem;font-weight:800;color:var(--text);letter-spacing:.04em;margin-bottom:6px;opacity:0;}
+.scene-sub{font-size:.88rem;color:var(--text2);letter-spacing:.03em;margin-bottom:20px;opacity:0;text-align:center;max-width:740px;line-height:1.5;}
+.scene-metrics{display:flex;gap:16px;margin-top:16px;flex-wrap:wrap;justify-content:center;}
+.metric-badge{padding:6px 16px;border-radius:18px;font-size:.78rem;font-weight:600;letter-spacing:.03em;opacity:0;background:var(--surface);border:1px solid var(--border);color:var(--text2);box-shadow:var(--shadow);}
+.metric-badge.highlight{background:rgba(184,134,11,.06);border-color:var(--gold2);color:var(--gold);}
+.metric-badge.accent{background:rgba(5,150,105,.06);border-color:var(--green);color:var(--green);}
+
+.step-ring{width:56px;height:56px;border-radius:50%;border:2.5px solid var(--blue);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;color:var(--blue);margin-bottom:14px;opacity:0;background:var(--surface);box-shadow:0 2px 12px rgba(37,99,235,.08);}
+
+.svg-visual{width:100%;max-width:1140px;margin:0 auto;overflow:visible;}
+
+#cover-overlay{position:fixed;inset:0;background:var(--bg);z-index:500;opacity:0;pointer-events:none;transition:opacity .5s;}
+#cover-overlay.active{opacity:1;}
+
+#play-center{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:600;width:88px;height:88px;border-radius:50%;background:var(--surface);border:2.5px solid var(--blue);color:var(--blue);font-size:2.2rem;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .5s,transform .5s;box-shadow:0 4px 32px rgba(37,99,235,.12);}
+#play-center.hidden{opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.4);}
+#play-center:hover{background:rgba(37,99,235,.05);transform:translate(-50%,-50%) scale(1.06);}
+
+@media(max-width:768px){.scene{padding:30px 20px;}.scene-label{font-size:1.15rem;}.svg-visual{max-width:100%;}.step-ring{width:42px;height:42px;font-size:1.1rem;}}
+</style>
+</head>
+<body>
+
+<div id="progress-bar"><div id="progress-fill"></div></div>
+<div id="top-info"><span id="step-indicator">01</span><span>/ 6</span><span id="phase-label">项目概览</span></div>
+<div id="step-dots"></div>
+<div id="controls">
+  <button id="btn-prev" title="上一步">&#9664;</button>
+  <button id="btn-play" title="播放/暂停" class="active-ctrl">&#9208;</button>
+  <button id="btn-next" title="下一步">&#9654;</button>
+</div>
+<div id="cover-overlay"></div>
+<div id="play-center">&#9654;</div>
+<canvas id="particle-canvas"></canvas>
+
+<div id="stage">
+
+<!-- ═══ Scene 01: 项目总览 ═══ -->
+<div class="scene" data-phase="项目概览">
+  <div class="scene-inner">
+    <div class="step-ring">01</div>
+    <div class="scene-label">望闻问智 · 平台总览</div>
+    <div class="scene-sub">知识图谱驱动的中医四诊仿真与实训工作站</div>
+    <svg class="svg-visual" viewBox="0 0 1140 260">
+      <g class="s01-brand" opacity="0">
+        <text x="570" y="102" font-size="36" fill="var(--gold)" text-anchor="middle" font-weight="900" letter-spacing="14">望 闻 问 智</text>
+        <line x1="180" y1="130" x2="960" y2="130" stroke="var(--gold2)" stroke-width="1.5"/>
+        <text x="570" y="175" font-size="24" fill="var(--text)" text-anchor="middle" font-weight="700" letter-spacing="4">知识图谱驱动的中医四诊仿真与实训工作站</text>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<!-- ═══ Scene 02: 知识图谱构建支撑 ═══ -->
+<div class="scene" data-phase="知识图谱构建">
+  <div class="scene-inner">
+    <div class="step-ring">02</div>
+    <div class="scene-label">知识图谱构建 — 诊断能力的根基</div>
+    <div class="scene-sub">原始病历和文献 → 统一术语标准(632症状/53病因) → AI识别信息+人工校对 → 临床经验+教材知识融合(16,230条关联) → 知识图谱存储</div>
+    <svg class="svg-visual" viewBox="0 0 1140 290">
+      <!-- Stage 1: Data -->
+      <g class="s04-stg s04-stg1" opacity="0">
+        <rect x="10" y="15" width="155" height="260" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="87" y="36" font-size="12" fill="var(--text)" text-anchor="middle" font-weight="700">数据来源</text>
+        <line x1="25" y1="46" x2="150" y2="46" stroke="var(--border)"/>
+        <rect x="20" y="58" width="135" height="44" rx="5" fill="rgba(37,99,235,.04)"/>
+        <text x="87" y="76" font-size="10" fill="var(--blue)" text-anchor="middle" font-weight="600">知网/万方/维普</text>
+        <text x="87" y="92" font-size="8" fill="var(--text3)" text-anchor="middle">中医文献期刊论文</text>
+        <rect x="20" y="112" width="135" height="44" rx="5" fill="rgba(37,99,235,.02)"/>
+        <text x="87" y="130" font-size="10" fill="var(--blue)" text-anchor="middle">云南省中医医院</text>
+        <text x="87" y="146" font-size="8" fill="var(--text3)" text-anchor="middle">398份真实电子病历</text>
+        <rect x="20" y="166" width="135" height="44" rx="5" fill="rgba(37,99,235,.02)"/>
+        <text x="87" y="184" font-size="10" fill="var(--text2)" text-anchor="middle">《中医诊断学》</text>
+        <text x="87" y="200" font-size="8" fill="var(--text3)" text-anchor="middle">教材权威术语标准</text>
+        <text x="87" y="240" font-size="9" fill="var(--text3)" text-anchor="middle">这些是原始材料</text>
+        <text x="87" y="256" font-size="9" fill="var(--text3)" text-anchor="middle">需要整理和提取</text>
+      </g>
+      <!-- Arrow -->
+      <line x1="170" y1="145" x2="200" y2="145" stroke="var(--blue)" stroke-width="2" class="s04-arr" opacity="0"/>
+      <polygon points="195,139 205,145 195,151" fill="var(--blue)" class="s04-arr" opacity="0"/>
+      <!-- Stage 2: Standardize -->
+      <g class="s04-stg s04-stg2" opacity="0">
+        <rect x="210" y="15" width="180" height="260" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="300" y="36" font-size="12" fill="var(--text)" text-anchor="middle" font-weight="700">术语统一与分类</text>
+        <line x1="225" y1="46" x2="375" y2="46" stroke="var(--border)"/>
+        <text x="300" y="70" font-size="10" fill="var(--text2)" text-anchor="middle">把不同说法统一成标准术语</text>
+        <text x="300" y="94" font-size="10" fill="var(--green)" text-anchor="middle">比如 "不想吃饭"</text>
+        <text x="300" y="112" font-size="10" fill="var(--green)" text-anchor="middle">统一为 "久不欲食"</text>
+        <line x1="225" y1="128" x2="375" y2="128" stroke="var(--border)"/>
+        <text x="300" y="152" font-size="10" fill="var(--text)" text-anchor="middle" font-weight="600">最终整理出</text>
+        <text x="300" y="178" font-size="20" fill="var(--blue)" text-anchor="middle" font-weight="900">632</text>
+        <text x="300" y="196" font-size="10" fill="var(--text2)" text-anchor="middle">个标准症状名称</text>
+        <text x="300" y="222" font-size="20" fill="var(--purple)" text-anchor="middle" font-weight="900">53</text>
+        <text x="300" y="240" font-size="10" fill="var(--text2)" text-anchor="middle">个证素 (病因+病位)</text>
+      </g>
+      <!-- Arrow -->
+      <line x1="395" y1="145" x2="425" y2="145" stroke="var(--purple)" stroke-width="2" class="s04-arr" opacity="0"/>
+      <polygon points="420,139 430,145 420,151" fill="var(--purple)" class="s04-arr" opacity="0"/>
+      <!-- Stage 3: AI extracts entities -->
+      <g class="s04-stg s04-stg3" opacity="0">
+        <rect x="435" y="15" width="190" height="260" rx="10" fill="var(--surface)" stroke="var(--purple)" stroke-width="1.5"/>
+        <text x="530" y="36" font-size="12" fill="var(--purple)" text-anchor="middle" font-weight="700">AI 识别信息 ＋ 人工校对</text>
+        <line x1="450" y1="46" x2="610" y2="46" stroke="var(--border)"/>
+
+        <rect x="455" y="96" width="150" height="26" rx="4" fill="rgba(37,99,235,.04)" class="s04-nerbox"/>
+        <text x="530" y="114" font-size="9" fill="var(--blue)" text-anchor="middle">第一步：把文字变数字</text>
+        <rect x="455" y="128" width="150" height="26" rx="4" fill="rgba(124,58,237,.04)" class="s04-nerbox"/>
+        <text x="530" y="146" font-size="9" fill="var(--purple)" text-anchor="middle">第二步：理解前后文</text>
+        <rect x="455" y="160" width="150" height="26" rx="4" fill="rgba(184,134,11,.04)" class="s04-nerbox"/>
+        <text x="530" y="178" font-size="9" fill="var(--gold)" text-anchor="middle">第三步：准确标记</text>
+        <rect x="465" y="200" width="130" height="28" rx="6" fill="rgba(5,150,105,.08)" stroke="var(--green)" stroke-width="1.2"/>
+        <text x="530" y="220" font-size="11" fill="var(--green)" text-anchor="middle" font-weight="700">识别结果经人工审核</text>
+        <text x="530" y="252" font-size="9" fill="var(--text2)" text-anchor="middle">自动找出病历中的</text>
+        <text x="530" y="268" font-size="9" fill="var(--text2)" text-anchor="middle">症状名、证型名、病名</text>
+      </g>
+      <!-- Arrow -->
+      <line x1="630" y1="145" x2="660" y2="145" stroke="var(--gold)" stroke-width="2" class="s04-arr" opacity="0"/>
+      <polygon points="655,139 665,145 655,151" fill="var(--gold)" class="s04-arr" opacity="0"/>
+      <!-- Stage 4: KG Build -->
+      <g class="s04-stg s04-stg4" opacity="0">
+        <rect x="670" y="15" width="220" height="260" rx="10" fill="var(--surface)" stroke="var(--gold2)" stroke-width="2"/>
+        <text x="780" y="36" font-size="12" fill="var(--gold)" text-anchor="middle" font-weight="700">把知识串联成网络</text>
+        <line x1="685" y1="46" x2="875" y2="46" stroke="var(--border)"/>
+        <text x="780" y="70" font-size="10" fill="var(--text2)" text-anchor="middle">一份来自真实病例</text>
+        <rect x="705" y="80" width="150" height="28" rx="5" fill="rgba(37,99,235,.04)"/>
+        <text x="780" y="100" font-size="11" fill="var(--blue)" text-anchor="middle" font-weight="600">临床经验 9,922条</text>
+        <text x="780" y="130" font-size="10" fill="var(--text2)" text-anchor="middle">一份来自教材标准</text>
+        <rect x="705" y="140" width="150" height="28" rx="5" fill="rgba(124,58,237,.04)"/>
+        <text x="780" y="160" font-size="11" fill="var(--purple)" text-anchor="middle" font-weight="600">理论知识 4,920条</text>
+        <text x="780" y="190" font-size="10" fill="var(--text2)" text-anchor="middle">两套知识合并去重</text>
+        <rect x="710" y="200" width="140" height="36" rx="8" fill="rgba(184,134,11,.08)" stroke="var(--gold2)" stroke-width="1.5"/>
+        <text x="780" y="216" font-size="14" fill="var(--gold)" text-anchor="middle" font-weight="800">共计 16,230条</text>
+        <text x="780" y="232" font-size="9" fill="var(--text2)" text-anchor="middle">关联关系</text>
+        <text x="780" y="260" font-size="9" fill="var(--green)" text-anchor="middle">症状→病因→证型 知识网络</text>
+      </g>
+      <!-- Arrow -->
+      <line x1="895" y1="145" x2="925" y2="145" stroke="var(--green)" stroke-width="2.5" class="s04-arr" opacity="0"/>
+      <polygon points="920,139 930,145 920,151" fill="var(--green)" class="s04-arr" opacity="0"/>
+      <!-- Stage 5: Usage -->
+      <g class="s04-stg s04-stg5" opacity="0">
+        <rect x="935" y="15" width="195" height="260" rx="10" fill="var(--surface)" stroke="var(--green)" stroke-width="2"/>
+        <text x="1032" y="36" font-size="12" fill="var(--green)" text-anchor="middle" font-weight="700">知识怎么用起来</text>
+        <line x1="950" y1="46" x2="1115" y2="46" stroke="var(--border)"/>
+        <text x="1032" y="75" font-size="10" fill="var(--text)" text-anchor="middle" font-weight="600">知识图谱可视化</text>
+        <text x="1032" y="96" font-size="9" fill="var(--text2)" text-anchor="middle">症状-病因-证型</text>
+        <text x="1032" y="114" font-size="9" fill="var(--text2)" text-anchor="middle">三层关系图展示</text>
+        <line x1="950" y1="130" x2="1115" y2="130" stroke="var(--border)"/>
+        <text x="1032" y="155" font-size="10" fill="var(--text)" text-anchor="middle" font-weight="600">智能辨证推理</text>
+        <text x="1032" y="176" font-size="9" fill="var(--text2)" text-anchor="middle">医生选症状</text>
+        <text x="1032" y="194" font-size="9" fill="var(--text2)" text-anchor="middle">系统自动推算证型</text>
+        <text x="1032" y="220" font-size="10" fill="var(--green)" text-anchor="middle" font-weight="600">辅助临床决策</text>
+        <text x="1032" y="246" font-size="9" fill="var(--text3)" text-anchor="middle">也为教学训练</text>
+        <text x="1032" y="264" font-size="9" fill="var(--text3)" text-anchor="middle">提供知识支撑</text>
+      </g>
+    </svg>
+    <div class="scene-metrics">
+      <span class="metric-badge">398 病案 + 文献</span>
+      <span class="metric-badge">632症状节点</span>
+      <span class="metric-badge">16,230 三元组</span>
+      <span class="metric-badge highlight">Cytoscape + Neo4j</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Scene 05: 图谱可视化与推理 ═══ -->
+<div class="scene" data-phase="图谱可视化">
+  <div class="scene-inner">
+    <div class="step-ring">03</div>
+    <div class="scene-label">知识图谱可视化与实时推理</div>
+    <div class="scene-sub">3 个 Cytoscape 子图网络（症状-症素 / 症素-症候 / 症状-症候）+ 基于症状的实时子图构建 + 证素-证名路径推理</div>
+    <svg class="svg-visual" viewBox="0 0 1140 290">
+      <!-- Left: 3 subnetworks -->
+      <g class="s05-networks" opacity="0">
+        <rect x="5" y="5" width="380" height="280" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="195" y="28" font-size="12" fill="var(--text)" text-anchor="middle" font-weight="700">Cytoscape 三层子图网络</text>
+        <line x1="20" y1="38" x2="375" y2="38" stroke="var(--border)"/>
+        <!-- Network 1 -->
+        <rect x="15" y="50" width="355" height="65" rx="6" fill="rgba(37,99,235,.02)" stroke="var(--blue)" stroke-width="1"/>
+        <text x="192" y="70" font-size="11" fill="var(--blue)" text-anchor="middle" font-weight="700">症状-症素 子图</text>
+        <circle cx="60" cy="95" r="8" fill="rgba(37,99,235,.1)" stroke="var(--blue)" stroke-width="1"/>
+        <text x="72" y="99" font-size="8" fill="var(--text2)">症状节点</text>
+        <line x1="110" y1="95" x2="130" y2="95" stroke="var(--border)"/>
+        <circle cx="155" cy="95" r="8" fill="rgba(220,38,38,.1)" stroke="var(--red)" stroke-width="1"/>
+        <text x="167" y="99" font-size="8" fill="var(--text2)">病因节点</text>
+        <line x1="210" y1="95" x2="230" y2="95" stroke="var(--border)"/>
+        <circle cx="255" cy="95" r="8" fill="rgba(124,58,237,.1)" stroke="var(--purple)" stroke-width="1"/>
+        <text x="267" y="99" font-size="8" fill="var(--text2)">病位节点</text>
+        <!-- Network 2 -->
+        <rect x="15" y="125" width="175" height="70" rx="6" fill="rgba(124,58,237,.02)" stroke="var(--purple)" stroke-width="1"/>
+        <text x="102" y="145" font-size="11" fill="var(--purple)" text-anchor="middle" font-weight="700">症素-症候 子图</text>
+        <text x="102" y="168" font-size="8" fill="var(--text2)" text-anchor="middle">症状↔病位映射</text>
+        <text x="102" y="184" font-size="8" fill="var(--text3)" text-anchor="middle">如: 腰酸→肾</text>
+        <!-- Network 3 -->
+        <rect x="200" y="125" width="170" height="70" rx="6" fill="rgba(5,150,105,.02)" stroke="var(--green)" stroke-width="1"/>
+        <text x="285" y="145" font-size="11" fill="var(--green)" text-anchor="middle" font-weight="700">症状-症候 子图</text>
+        <text x="285" y="168" font-size="8" fill="var(--text2)" text-anchor="middle">症状↔病性映射</text>
+        <text x="285" y="184" font-size="8" fill="var(--text3)" text-anchor="middle">如: 畏寒→阳虚</text>
+        <!-- Bottom: API -->
+        <rect x="15" y="205" width="355" height="72" rx="6" fill="rgba(184,134,11,.02)" stroke="var(--gold2)" stroke-width="1"/>
+        <text x="192" y="225" font-size="11" fill="var(--gold)" text-anchor="middle" font-weight="700">实时子图构建 API</text>
+        <text x="192" y="248" font-size="9" fill="var(--text2)" text-anchor="middle">POST /api/graph/subgraph {symptoms: [...]}</text>
+        <text x="192" y="268" font-size="9" fill="var(--text2)" text-anchor="middle">→ GraphService 动态构建相关子图返回前端</text>
+      </g>
+      <!-- Right: Live inference demo -->
+      <g class="s05-infer" opacity="0">
+        <rect x="400" y="5" width="380" height="280" rx="12" fill="var(--surface)" stroke="var(--purple)" stroke-width="1.5"/>
+        <text x="590" y="28" font-size="12" fill="var(--purple)" text-anchor="middle" font-weight="700">实时推理示例</text>
+        <line x1="415" y1="38" x2="765" y2="38" stroke="var(--border)"/>
+        <!-- Input symptoms highlight -->
+        <text x="590" y="60" font-size="10" fill="var(--text2)" text-anchor="middle">输入症状: 倦怠乏力 + 腰酸 + 水肿</text>
+        <!-- Middle: KG inference visualization -->
+        <g transform="translate(420,75)">
+          <!-- Symptom nodes -->
+          <circle cx="60" cy="20" r="14" fill="rgba(220,38,38,.1)" stroke="var(--red)" stroke-width="2" class="s05-infnode"/>
+          <text x="60" y="17" font-size="8" fill="var(--red)" text-anchor="middle">倦怠乏力</text>
+          <circle cx="60" cy="80" r="14" fill="rgba(220,38,38,.1)" stroke="var(--red)" stroke-width="2" class="s05-infnode"/>
+          <text x="60" y="77" font-size="8" fill="var(--red)" text-anchor="middle">腰酸</text>
+          <circle cx="60" cy="140" r="14" fill="rgba(220,38,38,.1)" stroke="var(--red)" stroke-width="2" class="s05-infnode"/>
+          <text x="60" y="137" font-size="8" fill="var(--red)" text-anchor="middle">水肿</text>
+          <!-- Edges to factors -->
+          <line x1="74" y1="20" x2="150" y2="10" stroke="var(--border)" stroke-width="1.2"/>
+          <line x1="74" y1="20" x2="150" y2="50" stroke="var(--border)" stroke-width="1.2"/>
+          <line x1="74" y1="80" x2="150" y2="50" stroke="var(--border)" stroke-width="1.2"/>
+          <line x1="74" y1="140" x2="150" y2="110" stroke="var(--border)" stroke-width="1.2"/>
+          <line x1="74" y1="140" x2="150" y2="140" stroke="var(--border)" stroke-width="1.2"/>
+          <!-- Factor nodes -->
+          <circle cx="170" cy="10" r="12" fill="rgba(124,58,237,.1)" stroke="var(--purple)" stroke-width="1.8" class="s05-infnode"/>
+          <text x="170" y="7" font-size="7" fill="var(--purple)" text-anchor="middle">气虚</text>
+          <circle cx="170" cy="50" r="12" fill="rgba(124,58,237,.1)" stroke="var(--purple)" stroke-width="1.8" class="s05-infnode"/>
+          <text x="170" y="47" font-size="7" fill="var(--purple)" text-anchor="middle">肾</text>
+          <circle cx="170" cy="110" r="12" fill="rgba(220,38,38,.1)" stroke="var(--red)" stroke-width="1.8" class="s05-infnode"/>
+          <text x="170" y="107" font-size="7" fill="var(--red)" text-anchor="middle">湿</text>
+          <circle cx="170" cy="140" r="12" fill="rgba(220,38,38,.1)" stroke="var(--red)" stroke-width="1.8" class="s05-infnode"/>
+          <text x="170" y="137" font-size="7" fill="var(--red)" text-anchor="middle">水停</text>
+          <!-- Edges to patterns -->
+          <line x1="182" y1="10" x2="250" y2="55" stroke="var(--gold)" stroke-width="1.5"/>
+          <line x1="182" y1="50" x2="250" y2="55" stroke="var(--gold)" stroke-width="1.5"/>
+          <line x1="182" y1="110" x2="250" y2="100" stroke="var(--gold)" stroke-width="1.5"/>
+          <line x1="182" y1="140" x2="250" y2="100" stroke="var(--gold)" stroke-width="1.5"/>
+          <!-- Pattern result -->
+          <circle cx="270" cy="55" r="18" fill="rgba(184,134,11,.12)" stroke="var(--gold2)" stroke-width="3" class="s05-infnode"/>
+          <text x="270" y="52" font-size="9" fill="var(--gold)" text-anchor="middle" font-weight="700">脾肾阳虚</text>
+          <text x="270" y="68" font-size="7" fill="var(--text3)" text-anchor="middle">连通度:3</text>
+          <circle cx="270" cy="100" r="15" fill="rgba(184,134,11,.06)" stroke="var(--gold2)" stroke-width="2" class="s05-infnode"/>
+          <text x="270" y="97" font-size="8" fill="var(--text2)" text-anchor="middle">湿热内蕴</text>
+          <text x="270" y="112" font-size="7" fill="var(--text3)" text-anchor="middle">连通度:2</text>
+        </g>
+        <!-- Bottom -->
+        <text x="590" y="275" font-size="9" fill="var(--green)" text-anchor="middle" font-weight="600">GraphService 基于 Final_Matrix + knowledge_graph.json 实时运算</text>
+      </g>
+      <!-- Far right: metrics card -->
+      <g class="s05-metrics-card" opacity="0">
+        <rect x="795" y="5" width="340" height="280" rx="12" fill="var(--surface)" stroke="var(--green)" stroke-width="1.5"/>
+        <text x="965" y="28" font-size="12" fill="var(--green)" text-anchor="middle" font-weight="700">图谱数据规模</text>
+        <line x1="810" y1="38" x2="1120" y2="38" stroke="var(--border)"/>
+        <g transform="translate(810,52)">
+          <rect x="0" y="0" width="320" height="48" rx="6" fill="rgba(37,99,235,.03)" stroke="var(--border)"/>
+          <text x="160" y="22" font-size="22" fill="var(--blue)" text-anchor="middle" font-weight="900">632</text>
+          <text x="160" y="40" font-size="9" fill="var(--text2)" text-anchor="middle">证候症状节点</text>
+          <rect x="0" y="58" width="320" height="48" rx="6" fill="rgba(124,58,237,.03)" stroke="var(--border)"/>
+          <text x="160" y="80" font-size="22" fill="var(--purple)" text-anchor="middle" font-weight="900">53</text>
+          <text x="160" y="98" font-size="9" fill="var(--text2)" text-anchor="middle">证素节点 (病位+病性)</text>
+          <rect x="0" y="116" width="320" height="48" rx="6" fill="rgba(184,134,11,.03)" stroke="var(--border)"/>
+          <text x="160" y="138" font-size="22" fill="var(--gold)" text-anchor="middle" font-weight="900">16,230</text>
+          <text x="160" y="156" font-size="9" fill="var(--text2)" text-anchor="middle">关系三元组边</text>
+          <rect x="0" y="174" width="320" height="48" rx="6" fill="rgba(5,150,105,.03)" stroke="var(--green)" stroke-width="1"/>
+          <text x="160" y="196" font-size="14" fill="var(--green)" text-anchor="middle" font-weight="700">3 个子图网络</text>
+          <text x="160" y="214" font-size="9" fill="var(--text2)" text-anchor="middle">症状-症素 · 症素-症候 · 症状-症候</text>
+        </g>
+      </g>
+    </svg>
+    <div class="scene-metrics">
+      <span class="metric-badge">Cytoscape JSON ~23MB</span>
+      <span class="metric-badge">3 子图网络</span>
+      <span class="metric-badge">实时子图构建</span>
+      <span class="metric-badge highlight">GraphService</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Scene 03: 智能辨证诊断引擎 ═══ -->
+<div class="scene" data-phase="核心诊断流程">
+  <div class="scene-inner">
+    <div class="step-ring">04</div>
+    <div class="scene-label">智能辨证诊断引擎</div>
+    <div class="scene-sub">勾选对应症状（人工手动选择）→ 权值矩阵按列求和(得分≥14) → 证素排序 → 知识图谱推理 → Top 3 证名推荐</div>
+    <svg class="svg-visual" viewBox="0 0 1140 300">
+      <!-- Stage 1: Patient & symptom collection -->
+      <g class="s03-input" opacity="0">
+        <rect x="10" y="10" width="250" height="280" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="135" y="38" font-size="13" fill="var(--text)" text-anchor="middle" font-weight="700">症状采集</text>
+        <line x1="30" y1="48" x2="240" y2="48" stroke="var(--border)"/>
+        <!-- Patient info -->
+        <rect x="24" y="58" width="222" height="36" rx="6" fill="rgba(37,99,235,.03)" stroke="var(--border)"/>
+        <text x="135" y="74" font-size="10" fill="var(--text2)" text-anchor="middle">患者: 张某 男 58岁 HD 2年</text>
+        <text x="135" y="90" font-size="8" fill="var(--text3)" text-anchor="middle">workstation → 症状录入</text>
+        <!-- Symptom checkboxes -->
+        <g transform="translate(24,104)">
+          <rect x="0" y="0" width="222" height="22" rx="4" fill="rgba(220,38,38,.04)" class="s03-chk"/>
+          <text x="8" y="15" font-size="10" fill="var(--red)">☑ 倦怠乏力 (weight: 8)</text>
+          <rect x="0" y="26" width="222" height="22" rx="4" fill="rgba(220,38,38,.03)" class="s03-chk"/>
+          <text x="8" y="41" font-size="10" fill="var(--red)">☑ 腰酸 (weight: 12)</text>
+          <rect x="0" y="52" width="222" height="22" rx="4" fill="rgba(220,38,38,.03)" class="s03-chk"/>
+          <text x="8" y="67" font-size="10" fill="var(--red)">☑ 水肿 (weight: 10)</text>
+          <rect x="0" y="78" width="222" height="22" rx="4" fill="rgba(220,38,38,.02)" class="s03-chk"/>
+          <text x="8" y="93" font-size="10" fill="var(--red)">☑ 舌淡 (weight: 6)</text>
+          <rect x="0" y="104" width="222" height="22" rx="4" fill="rgba(220,38,38,.02)" class="s03-chk"/>
+          <text x="8" y="119" font-size="10" fill="var(--red)">☑ 脉沉细 (weight: 9)</text>
+        </g>
+        <text x="135" y="275" font-size="9" fill="var(--text3)" text-anchor="middle">20题证候问卷人工填写</text>
+      </g>
+      <!-- Arrow 1 -->
+      <line x1="268" y1="150" x2="305" y2="150" stroke="var(--blue)" stroke-width="2.5" class="s03-arrow" opacity="0"/>
+      <polygon points="300,144 310,150 300,156" fill="var(--blue)" class="s03-arrow" opacity="0"/>
+      <!-- Stage 2: Engine -->
+      <g class="s03-engine" opacity="0">
+        <rect x="315" y="10" width="300" height="280" rx="12" fill="var(--surface)" stroke="var(--purple)" stroke-width="1.8"/>
+        <text x="465" y="38" font-size="13" fill="var(--purple)" text-anchor="middle" font-weight="700">权值矩阵得分计算</text>
+        <line x1="335" y1="48" x2="595" y2="48" stroke="var(--border)"/>
+        <!-- KnowledgeGraphEngineService -->
+        <g transform="translate(330,60)">
+          <text x="0" y="14" font-size="10" fill="var(--text2)">KnowledgeGraphEngineService</text>
+          <rect x="0" y="24" width="270" height="1" fill="var(--border)"/>
+          <text x="0" y="45" font-size="10" fill="var(--text)">① 查syndrome_rule表匹配权值</text>
+          <text x="0" y="68" font-size="10" fill="var(--text)">② 按列求和 → 证素得分</text>
+          <text x="0" y="95" font-size="12" fill="var(--purple)" font-weight="700">证素排序（得分≥14）:</text>
+          <!-- Score bars -->
+          <rect x="0" y="108" width="90" height="14" rx="3" fill="var(--red)" opacity=".65" class="s03-bar"/>
+          <text x="96" y="120" font-size="10" fill="var(--red)" font-weight="600">阳虚 25</text>
+          <rect x="0" y="128" width="80" height="14" rx="3" fill="var(--gold)" opacity=".7" class="s03-bar"/>
+          <text x="86" y="140" font-size="10" fill="var(--gold)" font-weight="600">肾 20</text>
+          <rect x="0" y="148" width="70" height="14" rx="3" fill="var(--purple)" opacity=".65" class="s03-bar"/>
+          <text x="76" y="160" font-size="10" fill="var(--purple)" font-weight="600">脾 18</text>
+          <rect x="0" y="168" width="40" height="14" rx="3" fill="var(--border)" opacity=".7" class="s03-bar"/>
+          <text x="46" y="180" font-size="10" fill="var(--text3)">湿 8 (未通过)</text>
+          <text x="0" y="210" font-size="10" fill="var(--text2)">③ 输出证素组 → 知识图谱推理</text>
+        </g>
+      </g>
+      <!-- Arrow 2 -->
+      <line x1="623" y1="150" x2="660" y2="150" stroke="var(--purple)" stroke-width="2.5" class="s03-arrow" opacity="0"/>
+      <polygon points="655,144 665,150 655,156" fill="var(--purple)" class="s03-arrow" opacity="0"/>
+      <!-- Stage 3: KG Reasoning -->
+      <g class="s03-kg" opacity="0">
+        <rect x="670" y="10" width="220" height="280" rx="12" fill="var(--surface)" stroke="var(--gold2)" stroke-width="1.8"/>
+        <text x="780" y="38" font-size="13" fill="var(--gold)" text-anchor="middle" font-weight="700">知识图谱推理</text>
+        <line x1="690" y1="48" x2="870" y2="48" stroke="var(--border)"/>
+        <!-- Mini graph -->
+        <circle cx="780" cy="100" r="22" fill="rgba(184,134,11,.08)" stroke="var(--gold2)" stroke-width="2" class="s03-gn"/>
+        <text x="780" y="96" font-size="10" fill="var(--gold)" text-anchor="middle" font-weight="700">脾肾阳虚</text>
+        <text x="780" y="113" font-size="7" fill="var(--text3)" text-anchor="middle">连通度:3</text>
+        <circle cx="730" cy="145" r="16" fill="rgba(124,58,237,.08)" stroke="var(--purple)" stroke-width="1.5" class="s03-gn"/>
+        <text x="730" y="143" font-size="8" fill="var(--purple)" text-anchor="middle">脾</text>
+        <circle cx="830" cy="145" r="16" fill="rgba(124,58,237,.08)" stroke="var(--purple)" stroke-width="1.5" class="s03-gn"/>
+        <text x="830" y="143" font-size="8" fill="var(--purple)" text-anchor="middle">肾</text>
+        <circle cx="780" cy="175" r="14" fill="rgba(220,38,38,.08)" stroke="var(--red)" stroke-width="1.2" class="s03-gn"/>
+        <text x="780" y="173" font-size="8" fill="var(--red)" text-anchor="middle">阳虚</text>
+        <line x1="766" y1="115" x2="738" y2="132" stroke="var(--border)" stroke-width="1"/>
+        <line x1="795" y1="115" x2="822" y2="132" stroke="var(--border)" stroke-width="1"/>
+        <line x1="776" y1="120" x2="776" y2="163" stroke="var(--border)" stroke-width="1"/>
+        <text x="780" y="220" font-size="9" fill="var(--text3)" text-anchor="middle">Cypher寻路</text>
+        <text x="780" y="240" font-size="8" fill="var(--text3)" text-anchor="middle">MATCH ()-[:包含*]-()</text>
+        <text x="780" y="258" font-size="8" fill="var(--text3)" text-anchor="middle">RETURN 证名 LIMIT 3</text>
+      </g>
+      <!-- Arrow 3 -->
+      <line x1="898" y1="150" x2="930" y2="150" stroke="var(--gold)" stroke-width="2.5" class="s03-arrow" opacity="0"/>
+      <polygon points="925,144 935,150 925,156" fill="var(--gold)" class="s03-arrow" opacity="0"/>
+      <!-- Stage 4: Output -->
+      <g class="s03-output" opacity="0">
+        <rect x="940" y="10" width="190" height="280" rx="12" fill="var(--surface)" stroke="var(--green)" stroke-width="2"/>
+        <text x="1035" y="38" font-size="13" fill="var(--green)" text-anchor="middle" font-weight="700">诊断输出</text>
+        <line x1="955" y1="48" x2="1115" y2="48" stroke="var(--border)"/>
+        <!-- DiagnosisResultVO -->
+        <rect x="955" y="64" width="160" height="52" rx="6" fill="rgba(5,150,105,.06)" stroke="var(--green)" stroke-width="1.5"/>
+        <text x="1035" y="86" font-size="14" fill="var(--green)" text-anchor="middle" font-weight="800">#1 脾肾阳虚</text>
+        <text x="1035" y="106" font-size="9" fill="var(--text3)" text-anchor="middle">连通度 3 · 置信度 高</text>
+        <rect x="955" y="126" width="160" height="46" rx="6" fill="rgba(184,134,11,.03)" stroke="var(--border)"/>
+        <text x="1035" y="146" font-size="12" fill="var(--gold)" text-anchor="middle" font-weight="700">#2 湿热内蕴</text>
+        <text x="1035" y="164" font-size="9" fill="var(--text3)" text-anchor="middle">连通度 2</text>
+        <rect x="955" y="182" width="160" height="46" rx="6" fill="rgba(37,99,235,.03)" stroke="var(--border)"/>
+        <text x="1035" y="202" font-size="12" fill="var(--blue)" text-anchor="middle" font-weight="700">#3 气阴两虚</text>
+        <text x="1035" y="220" font-size="9" fill="var(--text3)" text-anchor="middle">连通度 2</text>
+        <text x="1035" y="260" font-size="10" fill="var(--text)" text-anchor="middle" font-weight="700">证名连通度排序</text>
+        <text x="1035" y="280" font-size="8" fill="var(--text3)" text-anchor="middle">DiagnosisResultVO</text>
+      </g>
+    </svg>
+    <div class="scene-metrics">
+      <span class="metric-badge">KnowledgeGraphEngineService</span>
+      <span class="metric-badge">得分≥14 证素筛选</span>
+      <span class="metric-badge">Neo4j Cypher寻路</span>
+      <span class="metric-badge highlight">Top 3 证名推荐</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Scene 04: 教诊一体闭环 ═══ -->
+<div class="scene" data-phase="核心功能流程">
+  <div class="scene-inner">
+    <div class="step-ring">05</div>
+    <div class="scene-label">教诊一体闭环 — 教学与临床深度融合</div>
+    <div class="scene-sub">临床接诊产生的真实病例自动转化为教学资源，学生辨证训练结果反馈个性化学习路径，能力提升回归临床实践</div>
+    <svg class="svg-visual" viewBox="0 0 1140 300">
+      <!-- Central circle loop -->
+      <g class="s02-loop" opacity="0">
+        <!-- Big outer ring -->
+        <circle cx="460" cy="155" r="130" fill="none" stroke="var(--border)" stroke-width="2" stroke-dasharray="8,4"/>
+        <!-- 6 node positions around circle -->
+        <!-- Node 1: 临床接诊 (top) -->
+        <g class="s02-node">
+          <circle cx="460" cy="35" r="34" fill="var(--surface)" stroke="var(--blue)" stroke-width="2.5" class="s02-ncir"/>
+          <text x="460" y="30" font-size="11" fill="var(--text)" text-anchor="middle" font-weight="700">临床接诊</text>
+          <text x="460" y="48" font-size="8" fill="var(--blue)" text-anchor="middle">WorkstationView</text>
+        </g>
+        <!-- Node 2: 医案归档 (top-right) -->
+        <g class="s02-node">
+          <circle cx="570" cy="65" r="34" fill="var(--surface)" stroke="var(--purple)" stroke-width="2.5" class="s02-ncir"/>
+          <text x="570" y="60" font-size="11" fill="var(--text)" text-anchor="middle" font-weight="700">医案归档</text>
+          <text x="570" y="78" font-size="8" fill="var(--purple)" text-anchor="middle">medical_case</text>
+        </g>
+        <!-- Node 3: 教学发布 (bottom-right) -->
+        <g class="s02-node">
+          <circle cx="570" cy="245" r="34" fill="var(--surface)" stroke="var(--gold2)" stroke-width="2.5" class="s02-ncir"/>
+          <text x="570" y="240" font-size="11" fill="var(--text)" text-anchor="middle" font-weight="700">教学发布</text>
+          <text x="570" y="258" font-size="8" fill="var(--gold)" text-anchor="middle">simulation_case</text>
+        </g>
+        <!-- Node 4: 学生训练 (bottom) -->
+        <g class="s02-node">
+          <circle cx="460" cy="275" r="34" fill="var(--surface)" stroke="var(--green)" stroke-width="2.5" class="s02-ncir"/>
+          <text x="460" y="270" font-size="11" fill="var(--text)" text-anchor="middle" font-weight="700">学生训练</text>
+          <text x="460" y="288" font-size="8" fill="var(--green)" text-anchor="middle">VirtualClinicView</text>
+        </g>
+        <!-- Node 5: 考试复盘 (bottom-left) -->
+        <g class="s02-node">
+          <circle cx="350" cy="245" r="34" fill="var(--surface)" stroke="var(--red)" stroke-width="2.5" class="s02-ncir"/>
+          <text x="350" y="240" font-size="11" fill="var(--text)" text-anchor="middle" font-weight="700">考试复盘</text>
+          <text x="350" y="258" font-size="8" fill="var(--red)" text-anchor="middle">ExamReviewView</text>
+        </g>
+        <!-- Node 6: 个性学习 (top-left) -->
+        <g class="s02-node">
+          <circle cx="350" cy="65" r="34" fill="var(--surface)" stroke="var(--purple2)" stroke-width="2.5" class="s02-ncir"/>
+          <text x="350" y="60" font-size="11" fill="var(--text)" text-anchor="middle" font-weight="700">数据分析</text>
+          <text x="350" y="78" font-size="8" fill="var(--purple)" text-anchor="middle">DashboardView</text>
+        </g>
+        <!-- Center text -->
+        <circle cx="460" cy="155" r="44" fill="var(--surface)" stroke="var(--gold2)" stroke-width="3"/>
+        <text x="460" y="150" font-size="14" fill="var(--gold)" text-anchor="middle" font-weight="900">教诊一体</text>
+        <text x="460" y="170" font-size="12" fill="var(--gold)" text-anchor="middle" font-weight="700">闭环</text>
+      </g>
+      <!-- Flow arrows between nodes -->
+      <g class="s02-arrows" opacity="0">
+        <line x1="494" y1="38" x2="536" y2="58" stroke="var(--blue)" stroke-width="2" class="s02-arr"/>
+        <polygon points="532,52 542,60 536,68" fill="var(--blue)" class="s02-arrp"/>
+        <line x1="600" y1="90" x2="600" y2="215" stroke="var(--purple)" stroke-width="2" class="s02-arr"/>
+        <polygon points="594,210 600,220 606,210" fill="var(--purple)" class="s02-arrp"/>
+        <line x1="540" y1="265" x2="490" y2="280" stroke="var(--gold)" stroke-width="2" class="s02-arr"/>
+        <polygon points="494,274 484,282 490,290" fill="var(--gold)" class="s02-arrp"/>
+        <line x1="426" y1="270" x2="384" y2="258" stroke="var(--green)" stroke-width="2" class="s02-arr"/>
+        <polygon points="388,252 378,260 384,268" fill="var(--green)" class="s02-arrp"/>
+        <line x1="320" y1="225" x2="320" y2="100" stroke="var(--red)" stroke-width="2" class="s02-arr"/>
+        <polygon points="314,105 320,95 326,105" fill="var(--red)" class="s02-arrp"/>
+        <line x1="384" y1="50" x2="426" y2="42" stroke="var(--purple2)" stroke-width="2" class="s02-arr"/>
+        <polygon points="422,36 432,44 426,52" fill="var(--purple2)" class="s02-arrp"/>
+      </g>
+      <!-- Right side: key metrics & description -->
+      <g class="s02-desc" opacity="0">
+        <rect x="720" y="20" width="400" height="260" rx="12" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="920" y="52" font-size="14" fill="var(--text)" text-anchor="middle" font-weight="700">闭环数据流</text>
+        <line x1="740" y1="66" x2="1100" y2="66" stroke="var(--border)"/>
+        <!-- Step flow -->
+        <g transform="translate(740,80)">
+          <circle cx="10" cy="12" r="6" fill="var(--blue)"/>
+          <text x="28" y="17" font-size="11" fill="var(--text)">医生接诊 → 辨证开方 → 自动存档</text>
+          <circle cx="10" cy="50" r="6" fill="var(--purple)"/>
+          <text x="28" y="55" font-size="11" fill="var(--text)">教师筛选病例 → 设置标准答案 → 发布</text>
+          <circle cx="10" cy="88" r="6" fill="var(--gold)"/>
+          <text x="28" y="93" font-size="11" fill="var(--text)">学生进入虚拟诊室 → 辨证训练</text>
+          <circle cx="10" cy="126" r="6" fill="var(--green)"/>
+          <text x="28" y="131" font-size="11" fill="var(--text)">系统自动评分 → 对比标准答案</text>
+          <circle cx="10" cy="164" r="6" fill="var(--red)"/>
+          <text x="28" y="169" font-size="11" fill="var(--text)">错题分析 → 知识薄弱点诊断</text>
+          <circle cx="10" cy="202" r="6" fill="var(--purple2)"/>
+          <text x="28" y="207" font-size="11" fill="var(--text)">可视化数据分析 → 洞察反馈</text>
+          <text x="200" y="240" font-size="9" fill="var(--green)" font-weight="600">→ 回归临床，形成闭环</text>
+        </g>
+      </g>
+    </svg>
+    <div class="scene-metrics">
+      <span class="metric-badge">6 环节闭环</span>
+      <span class="metric-badge">真实病例→教学资源</span>
+      <span class="metric-badge">自动评分反馈</span>
+      <span class="metric-badge highlight">教学与临床深度融合</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Scene 06: 系统架构与部署 ═══ -->
+<div class="scene" data-phase="系统架构">
+  <div class="scene-inner">
+    <div class="step-ring">06</div>
+    <div class="scene-label">系统技术架构与全链路闭环</div>
+    <div class="scene-sub">Spring Boot 3.2 + Vue 3 + MyBatis-Plus + MySQL + Neo4j/Redis → 阿里云服务器部署</div>
+    <svg class="svg-visual" viewBox="0 0 1140 320">
+      <!-- Left panel: Architecture layers with depth -->
+      <g class="s06-left" opacity="0">
+        <rect x="5" y="8" width="620" height="295" rx="14" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="315" y="34" font-size="14" fill="var(--text)" text-anchor="middle" font-weight="800">四层技术架构</text>
+        <line x1="25" y1="44" x2="605" y2="44" stroke="var(--border)"/>
+        <!-- Layer 1: Presentation -->
+        <g class="s06-lgrp" transform="translate(20,55)">
+          <rect x="0" y="0" width="580" height="52" rx="8" fill="var(--surface)" stroke="var(--green)" stroke-width="2" class="s06-layer"/>
+          <rect x="0" y="0" width="10" height="52" rx="4" fill="var(--green)" class="s06-layer-accent"/>
+          <rect x="16" y="8" width="70" height="34" rx="6" fill="rgba(5,150,105,.1)"/>
+          <text x="51" y="30" font-size="12" fill="var(--green)" text-anchor="middle" font-weight="800">表现层</text>
+          <text x="100" y="22" font-size="11" fill="var(--text)" font-weight="600">Vue 3 + TypeScript + Vite</text>
+          <text x="100" y="40" font-size="9" fill="var(--text3)">Element Plus · ECharts · Pinia · Vue Router · Axios ｜ 14 Views + 6 Components</text>
+        </g>
+        <!-- Bi-directional connectors -->
+        <g stroke="var(--green)" stroke-width="1.2">
+          <line x1="170" y1="107" x2="170" y2="118" marker-end="url(#s06-arrow-down)"/>
+          <line x1="480" y1="118" x2="480" y2="107" marker-end="url(#s06-arrow-up)"/>
+        </g>
+        <!-- Layer 2: API -->
+        <g class="s06-lgrp" transform="translate(55,118)">
+          <rect x="0" y="0" width="510" height="52" rx="8" fill="var(--surface)" stroke="var(--gold2)" stroke-width="1.8" class="s06-layer"/>
+          <rect x="0" y="0" width="10" height="52" rx="4" fill="var(--gold2)" class="s06-layer-accent"/>
+          <rect x="16" y="8" width="70" height="34" rx="6" fill="rgba(184,134,11,.1)"/>
+          <text x="51" y="30" font-size="12" fill="var(--gold)" text-anchor="middle" font-weight="800">接口层</text>
+          <text x="100" y="22" font-size="11" fill="var(--text)" font-weight="600">RESTful API · JWT Bearer Token</text>
+          <text x="100" y="40" font-size="9" fill="var(--text3)">6 Controllers: Auth / Diagnosis / Graph / Dashboard / Education / User</text>
+        </g>
+        <g stroke="var(--gold)" stroke-width="1.2">
+          <line x1="260" y1="170" x2="260" y2="181"/>
+          <line x1="420" y1="181" x2="420" y2="170"/>
+        </g>
+        <!-- Layer 3: Business -->
+        <g class="s06-lgrp" transform="translate(20,181)">
+          <rect x="0" y="0" width="580" height="52" rx="8" fill="var(--surface)" stroke="var(--purple)" stroke-width="1.8" class="s06-layer"/>
+          <rect x="0" y="0" width="10" height="52" rx="4" fill="var(--purple)" class="s06-layer-accent"/>
+          <rect x="16" y="8" width="70" height="34" rx="6" fill="rgba(124,58,237,.1)"/>
+          <text x="51" y="30" font-size="12" fill="var(--purple)" text-anchor="middle" font-weight="800">业务层</text>
+          <text x="100" y="22" font-size="11" fill="var(--text)" font-weight="600">Spring Boot 3.2.1 · Java 17 · 15 Services</text>
+          <text x="100" y="40" font-size="9" fill="var(--text3)">KnowledgeGraphEngineService · ChatService · DataEngine · GraphService</text>
+        </g>
+        <g stroke="var(--purple)" stroke-width="1.2">
+          <line x1="350" y1="233" x2="350" y2="244"/>
+          <line x1="390" y1="244" x2="390" y2="233"/>
+        </g>
+        <!-- Layer 4: Data -->
+        <g class="s06-lgrp" transform="translate(55,244)">
+          <rect x="0" y="0" width="510" height="52" rx="8" fill="var(--surface)" stroke="var(--blue)" stroke-width="1.8" class="s06-layer"/>
+          <rect x="0" y="0" width="10" height="52" rx="4" fill="var(--blue)" class="s06-layer-accent"/>
+          <rect x="16" y="8" width="70" height="34" rx="6" fill="rgba(37,99,235,.1)"/>
+          <text x="51" y="30" font-size="12" fill="var(--blue)" text-anchor="middle" font-weight="800">数据层</text>
+          <text x="100" y="22" font-size="11" fill="var(--text)" font-weight="600">MySQL 8.0 · Neo4j · Redis · Alibaba Druid</text>
+          <text x="100" y="40" font-size="9" fill="var(--text3)">MyBatis-Plus 3.5.8 · knowledge_graph.json (23MB) · Final_Matrix.csv</text>
+        </g>
+      </g>
+      <!-- Right panel: Tech stack & highlights -->
+      <g class="s06-right" opacity="0">
+        <!-- Tech stack summary -->
+        <rect x="640" y="8" width="490" height="150" rx="14" fill="var(--surface)" stroke="var(--border)" stroke-width="1"/>
+        <text x="885" y="34" font-size="14" fill="var(--text)" text-anchor="middle" font-weight="800">核心技术栈</text>
+        <line x1="660" y1="44" x2="1110" y2="44" stroke="var(--border)"/>
+        <!-- Frontend -->
+        <g transform="translate(655,54)">
+          <rect x="0" y="0" width="140" height="42" rx="8" fill="rgba(5,150,105,.05)" stroke="rgba(5,150,105,.15)"/>
+          <text x="70" y="19" font-size="11" fill="var(--green)" text-anchor="middle" font-weight="700">前端</text>
+          <text x="70" y="35" font-size="9" fill="var(--text2)" text-anchor="middle">Vue 3 + TS + Vite</text>
+          <rect x="152" y="0" width="140" height="42" rx="8" fill="rgba(184,134,11,.05)" stroke="rgba(184,134,11,.15)"/>
+          <text x="222" y="19" font-size="11" fill="var(--gold)" text-anchor="middle" font-weight="700">认证</text>
+          <text x="222" y="35" font-size="9" fill="var(--text2)" text-anchor="middle">JWT + BCrypt + RBAC</text>
+          <rect x="304" y="0" width="154" height="42" rx="8" fill="rgba(124,58,237,.05)" stroke="rgba(124,58,237,.15)"/>
+          <text x="381" y="19" font-size="11" fill="var(--purple)" text-anchor="middle" font-weight="700">后端</text>
+          <text x="381" y="35" font-size="9" fill="var(--text2)" text-anchor="middle">Spring Boot 3.2 + Java 17</text>
+        </g>
+        <!-- Middle row -->
+        <g transform="translate(655,104)">
+          <rect x="0" y="0" width="140" height="42" rx="8" fill="rgba(37,99,235,.05)" stroke="rgba(37,99,235,.15)"/>
+          <text x="70" y="19" font-size="11" fill="var(--blue)" text-anchor="middle" font-weight="700">数据库</text>
+          <text x="70" y="35" font-size="9" fill="var(--text2)" text-anchor="middle">MySQL 8 + Neo4j</text>
+          <rect x="152" y="0" width="140" height="42" rx="8" fill="rgba(220,38,38,.05)" stroke="rgba(220,38,38,.15)"/>
+          <text x="222" y="19" font-size="11" fill="var(--red)" text-anchor="middle" font-weight="700">缓存</text>
+          <text x="222" y="35" font-size="9" fill="var(--text2)" text-anchor="middle">Redis + Lettuce</text>
+          <rect x="304" y="0" width="154" height="42" rx="8" fill="rgba(5,150,105,.05)" stroke="rgba(5,150,105,.15)"/>
+          <text x="381" y="19" font-size="11" fill="var(--green)" text-anchor="middle" font-weight="700">部署</text>
+          <text x="381" y="35" font-size="9" fill="var(--text2)" text-anchor="middle">阿里云 · Maven · Docker</text>
+        </g>
+      </g>
+      <!-- Bottom: Data flow pipeline -->
+      <g class="s06-flow-pipe" opacity="0">
+        <rect x="640" y="172" width="490" height="130" rx="14" fill="var(--surface)" stroke="rgba(5,150,105,.2)" stroke-width="1.5"/>
+        <text x="885" y="196" font-size="13" fill="var(--green)" text-anchor="middle" font-weight="800">端到端数据流</text>
+        <line x1="660" y1="206" x2="1110" y2="206" stroke="var(--border)"/>
+        <!-- Flow nodes -->
+        <g transform="translate(655,218)">
+          <circle cx="18" cy="14" r="14" fill="rgba(37,99,235,.1)" stroke="var(--blue)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="18" y="18" font-size="8" fill="var(--blue)" text-anchor="middle" font-weight="700">四诊</text>
+          <line x1="32" y1="14" x2="48" y2="14" stroke="var(--blue)" stroke-width="1.8" class="s06-flowarr"/>
+          <polygon points="46,10 52,14 46,18" fill="var(--blue)" class="s06-flowarr"/>
+          <circle cx="68" cy="14" r="14" fill="rgba(124,58,237,.1)" stroke="var(--purple)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="68" y="18" font-size="8" fill="var(--purple)" text-anchor="middle" font-weight="700">矩阵</text>
+          <line x1="82" y1="14" x2="98" y2="14" stroke="var(--purple)" stroke-width="1.8" class="s06-flowarr"/>
+          <polygon points="96,10 102,14 96,18" fill="var(--purple)" class="s06-flowarr"/>
+          <circle cx="118" cy="14" r="14" fill="rgba(184,134,11,.1)" stroke="var(--gold2)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="118" y="18" font-size="8" fill="var(--gold)" text-anchor="middle" font-weight="700">KG</text>
+          <line x1="132" y1="14" x2="148" y2="14" stroke="var(--gold)" stroke-width="1.8" class="s06-flowarr"/>
+          <polygon points="146,10 152,14 146,18" fill="var(--gold)" class="s06-flowarr"/>
+          <circle cx="168" cy="14" r="14" fill="rgba(5,150,105,.1)" stroke="var(--green)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="168" y="18" font-size="8" fill="var(--green)" text-anchor="middle" font-weight="700">诊断</text>
+          <line x1="182" y1="14" x2="198" y2="14" stroke="var(--green)" stroke-width="1.8" class="s06-flowarr"/>
+          <polygon points="196,10 202,14 196,18" fill="var(--green)" class="s06-flowarr"/>
+          <circle cx="218" cy="14" r="14" fill="rgba(37,99,235,.1)" stroke="var(--blue)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="218" y="18" font-size="7" fill="var(--blue)" text-anchor="middle" font-weight="700">归档</text>
+          <line x1="232" y1="14" x2="248" y2="14" stroke="var(--blue)" stroke-width="1.8" class="s06-flowarr"/>
+          <polygon points="246,10 252,14 246,18" fill="var(--blue)" class="s06-flowarr"/>
+          <circle cx="268" cy="14" r="14" fill="rgba(124,58,237,.1)" stroke="var(--purple)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="268" y="18" font-size="7" fill="var(--purple)" text-anchor="middle" font-weight="700">教学</text>
+          <line x1="282" y1="14" x2="298" y2="14" stroke="var(--purple)" stroke-width="1.8" class="s06-flowarr"/>
+          <polygon points="296,10 302,14 296,18" fill="var(--purple)" class="s06-flowarr"/>
+          <circle cx="318" cy="14" r="14" fill="rgba(5,150,105,.1)" stroke="var(--green)" stroke-width="1.5" class="s06-flownode"/>
+          <text x="318" y="18" font-size="7" fill="var(--green)" text-anchor="middle" font-weight="700">回归</text>
+        </g>
+        <!-- Second row of flow description -->
+        <g transform="translate(655,260)">
+          <text x="0" y="18" font-size="10" fill="var(--text2)">症状采集 → 证候向量 → 权值矩阵(阈≥14) → 证素组 → Cypher寻路</text>
+          <text x="0" y="36" font-size="10" fill="var(--text2)">→ Top 3 证名(连通度排序) → 医案存档 → 教学转化 → 学生训练 → 回归临床</text>
+        </g>
+      </g>
+    </svg>
+    <div class="scene-metrics">
+      <span class="metric-badge">Spring Boot 3.2.1</span>
+      <span class="metric-badge">Vue 3 + TypeScript</span>
+      <span class="metric-badge">MyBatis-Plus 3.5.8</span>
+      <span class="metric-badge">MySQL + Neo4j + Redis</span>
+      <span class="metric-badge accent">阿里云 · 教诊一体闭环</span>
+    </div>
+  </div>
+</div>
+
+</div><!-- /stage -->
+
+<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js"></script>
+<script>
+(function(){
+
+/* ═════ Partiacle System on light bg ═════ */
+const canvas=document.getElementById('particle-canvas'),ctx=canvas.getContext('2d');
+let particles=[],particleMode='none',animFrameId;
+
+function resize(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+window.addEventListener('resize',resize);resize();
+
+const MODES={
+  none:{count:0,speed:0,size:0,colors:[]},
+  ambient:{count:40,speed:.22,size:1.3,colors:['rgba(37,99,235,.18)','rgba(124,58,237,.12)']},
+  flow:{count:90,speed:1.4,size:1.7,colors:['rgba(37,99,235,.32)','rgba(124,58,237,.25)','rgba(37,99,235,.15)']},
+  gold:{count:65,speed:.4,size:1.9,colors:['rgba(184,134,11,.3)','rgba(212,167,69,.22)']},
+  spark:{count:110,speed:2.2,size:2,colors:['rgba(37,99,235,.4)','rgba(184,134,11,.3)','rgba(5,150,105,.25)']},
+  green:{count:50,speed:.45,size:1.7,colors:['rgba(5,150,105,.25)','rgba(52,211,153,.16)']}
+};
+
+function initP(mode){
+  const c=MODES[mode]||MODES.none;particles=[];
+  for(let i=0;i<c.count;i++){
+    particles.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,
+      vx:(Math.random()-.5)*c.speed,vy:(Math.random()-.5)*c.speed-c.speed*.3,
+      s:Math.random()*c.size+.4,a:Math.random()*.45+.12,
+      cl:c.colors[Math.floor(Math.random()*c.colors.length)],life:Math.random()*300,ml:300+Math.random()*200});
+  }
+}
+function updP(){
+  const c=MODES[particleMode]||MODES.none;ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=particles.length-1;i>=0;i--){
+    let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.life--;
+    if(p.life<=0||p.x<-20||p.x>canvas.width+20||p.y<-20||p.y>canvas.height+20){
+      if(c.count>0){p.x=Math.random()*canvas.width;p.y=canvas.height+10;
+        p.vx=(Math.random()-.5)*c.speed;p.vy=-(Math.random()*c.speed+c.speed*.5);p.life=p.ml;}
+      else{particles.splice(i,1);continue;}
+    }
+    ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,Math.PI*2);
+    ctx.fillStyle=p.cl.replace(/[\d.]+\)$/,(p.a*(p.life/p.ml))+')');ctx.fill();
+  }
+  while(particles.length<(c.count||0)){particles.push({x:Math.random()*canvas.width,y:Math.random()*canvas.height,
+    vx:(Math.random()-.5)*c.speed,vy:-(Math.random()*c.speed+c.speed*.5),s:Math.random()*c.size+.4,
+    a:Math.random()*.45+.12,cl:c.colors[Math.floor(Math.random()*c.colors.length)],life:Math.random()*300,ml:300+Math.random()*200});}
+  animFrameId=requestAnimationFrame(updP);
+}
+function setMode(m){if(particleMode===m)return;particleMode=m;initP(m);}
+animFrameId=requestAnimationFrame(updP);
+
+/* ═════ 6 Scene Animators ═════ */
+const titleStagger=function(s){return[
+  {targets:s.querySelector('.step-ring'),opacity:[0,1],scale:[.5,1],duration:500,easing:'easeOutBack'},
+  {targets:s.querySelector('.scene-label'),opacity:[0,1],translateY:[-12,0],duration:600},
+  {targets:s.querySelector('.scene-sub'),opacity:[0,1],translateY:[-8,0],duration:500}
+];};
+
+function animS01(s){
+  setMode('ambient');const tl=anime.timeline({easing:'easeOutExpo'});
+  titleStagger(s).forEach(function(a,i){tl.add(a,i>0?'-=300':undefined);});
+  // Background circles rotate in
+  tl.add({targets:s.querySelector('.s01-bg'),opacity:[0,1],scale:[.8,1],duration:800},'+=100');
+  // Brand panel slides in
+  tl.add({targets:s.querySelector('.s01-brand'),opacity:[0,1],translateX:[-25,0],duration:600,easing:'easeOutCubic'},'-=400');
+  // Connecting lines
+  tl.add({targets:s.querySelector('.s01-lines'),opacity:[0,1],duration:450},'+=100');
+  // Modules stagger in as 2x2 grid
+  tl.add({targets:s.querySelectorAll('.s01-mod'),opacity:[0,1],scale:[.85,1],duration:500,delay:anime.stagger(200,{from:'center'}),easing:'easeOutBack'},'-=200');
+  // Module accent bars
+  tl.add({targets:s.querySelectorAll('.s01-mod-accent'),opacity:[0,1],duration:300,delay:anime.stagger(180)},'-=400');
+  tl.add({targets:s.querySelectorAll('.metric-badge'),opacity:[0,1],translateY:[8,0],duration:400,delay:anime.stagger(80)},'+=50');
+  return tl;
+}
+
+function animS02(s){
+  setMode('gold');const tl=anime.timeline({easing:'easeOutExpo'});
+  titleStagger(s).forEach(function(a,i){tl.add(a,i>0?'-=300':undefined);});
+  tl.add({targets:s.querySelector('.s02-loop'),opacity:[0,1],scale:[.85,1],duration:700,easing:'easeOutBack'},'+=100');
+  // Nodes appear around circle one by one
+  tl.add({targets:s.querySelectorAll('.s02-ncir'),scale:[0,1],opacity:[0,1],duration:400,delay:anime.stagger(120,{from:0}),easing:'easeOutBack'},'-=400');
+  // Arrows draw sequentially
+  tl.add({targets:s.querySelectorAll('.s02-arr,.s02-arrp'),opacity:[0,1],duration:300,delay:anime.stagger(80)},'-=200');
+  // Description slides in
+  tl.add({targets:s.querySelector('.s02-desc'),opacity:[0,1],translateX:[20,0],duration:600,easing:'easeOutCubic'},'-=200');
+  tl.add({targets:s.querySelectorAll('.metric-badge'),opacity:[0,1],translateY:[8,0],duration:400,delay:anime.stagger(80)},'+=50');
+  return tl;
+}
+
+function animS03(s){
+  setMode('flow');const tl=anime.timeline({easing:'easeOutExpo'});
+  titleStagger(s).forEach(function(a,i){tl.add(a,i>0?'-=300':undefined);});
+  // Input
+  tl.add({targets:s.querySelector('.s03-input'),opacity:[0,1],translateX:[-15,0],duration:500},'+=100');
+  tl.add({targets:s.querySelectorAll('.s03-chk'),opacity:[0,1],translateX:[8,0],duration:300,delay:anime.stagger(100)},'-=200');
+  // Arrow 1
+  tl.add({targets:s.querySelectorAll('.s03-arrow'),opacity:[0,1],duration:350,delay:anime.stagger(100)},'+=50');
+  // Engine
+  tl.add({targets:s.querySelector('.s03-engine'),opacity:[0,1],scale:[.95,1],duration:500,easing:'easeOutBack'},'-=200');
+  // Bars grow
+  setTimeout(function(){
+    var bars=s.querySelectorAll('.s03-bar');
+    if(bars.length)anime({targets:bars,width:function(el,i){return[0,el.getAttribute('width')||(90-i*10)];},duration:800,delay:anime.stagger(120),easing:'easeOutCubic'});
+  },100);
+  // KG
+  tl.add({targets:s.querySelector('.s03-kg'),opacity:[0,1],scale:[.95,1],duration:500,easing:'easeOutBack'},'+=200');
+  tl.add({targets:s.querySelectorAll('.s03-gn'),scale:[0,1],opacity:[0,1],duration:400,delay:anime.stagger(100),easing:'easeOutBack'},'-=200');
+  // Output
+  tl.add({targets:s.querySelector('.s03-output'),opacity:[0,1],translateX:[15,0],duration:500,easing:'easeOutCubic'},'+=100');
+  tl.add({targets:s.querySelectorAll('.metric-badge'),opacity:[0,1],translateY:[8,0],duration:400,delay:anime.stagger(80)},'+=50');
+  return tl;
+}
+
+function animS04(s){
+  setMode('flow');const tl=anime.timeline({easing:'easeOutExpo'});
+  titleStagger(s).forEach(function(a,i){tl.add(a,i>0?'-=300':undefined);});
+  // Pipeline stages appear left to right
+  tl.add({targets:s.querySelectorAll('.s04-stg'),opacity:[0,1],scale:[.9,1],duration:500,delay:anime.stagger(200),easing:'easeOutBack'},'+=100');
+  // Arrows
+  tl.add({targets:s.querySelectorAll('.s04-arr'),opacity:[0,1],duration:300,delay:anime.stagger(80)},'-=400');
+  // NER boxes
+  tl.add({targets:s.querySelectorAll('.s04-nerbox'),opacity:[0,1],translateY:[6,0],duration:300,delay:anime.stagger(100)},'-=300');
+  // Fusion circle pulse
+  const fuse=s.querySelector('.s04-fuse');
+  if(fuse){tl.add({targets:fuse,scale:[1,1.15],duration:500}).add({targets:fuse,scale:[1.15,1],duration:500});}
+  tl.add({targets:s.querySelectorAll('.metric-badge'),opacity:[0,1],translateY:[8,0],duration:400,delay:anime.stagger(80)},'+=50');
+  return tl;
+}
+
+function animS05(s){
+  setMode('gold');const tl=anime.timeline({easing:'easeOutExpo'});
+  titleStagger(s).forEach(function(a,i){tl.add(a,i>0?'-=300':undefined);});
+  tl.add({targets:s.querySelector('.s05-networks'),opacity:[0,1],translateX:[-15,0],duration:500},'+=100');
+  tl.add({targets:s.querySelector('.s05-infer'),opacity:[0,1],translateY:[15,0],duration:500},'-=200');
+  // Inference nodes
+  tl.add({targets:s.querySelectorAll('.s05-infnode'),scale:[0,1],opacity:[0,1],duration:400,delay:anime.stagger(80),easing:'easeOutBack'},'-=200');
+  // Metrics card
+  tl.add({targets:s.querySelector('.s05-metrics-card'),opacity:[0,1],translateX:[15,0],duration:500},'-=200');
+  tl.add({targets:s.querySelectorAll('.metric-badge'),opacity:[0,1],translateY:[8,0],duration:400,delay:anime.stagger(80)},'+=50');
+  return tl;
+}
+
+function animS06(s){
+  setMode('green');const tl=anime.timeline({easing:'easeOutExpo'});
+  titleStagger(s).forEach(function(a,i){tl.add(a,i>0?'-=300':undefined);});
+  // Left architecture panel
+  tl.add({targets:s.querySelector('.s06-left'),opacity:[0,1],translateX:[-15,0],duration:550},'+=100');
+  // Layers stack bottom-up with increasing indent (already styled in HTML)
+  tl.add({targets:s.querySelectorAll('.s06-layer'),opacity:[0,1],scale:[.92,1],duration:450,delay:anime.stagger(250),easing:'easeOutBack'},'-=300');
+  tl.add({targets:s.querySelectorAll('.s06-layer-accent'),opacity:[0,1],duration:350,delay:anime.stagger(250)},'-=500');
+  // Right panel
+  tl.add({targets:s.querySelector('.s06-right'),opacity:[0,1],translateX:[15,0],duration:500},'-=700');
+  // Flow pipeline
+  tl.add({targets:s.querySelector('.s06-flow-pipe'),opacity:[0,1],translateY:[12,0],duration:500},'-=200');
+  // Flow nodes pulse in
+  tl.add({targets:s.querySelectorAll('.s06-flownode'),scale:[0,1],opacity:[0,1],duration:350,delay:anime.stagger(100),easing:'easeOutBack'},'-=200');
+  // Flow arrows draw
+  tl.add({targets:s.querySelectorAll('.s06-flowarr'),opacity:[0,1],duration:250,delay:anime.stagger(80)},'-=200');
+  tl.add({targets:s.querySelectorAll('.metric-badge'),opacity:[0,1],translateY:[8,0],duration:400,delay:anime.stagger(80)},'+=50');
+  return tl;
+}
+
+const sceneAnimators=[animS01,animS04,animS05,animS03,animS02,animS06];
+
+/* ═════ Navigation ═════ */
+const scenes=Array.from(document.querySelectorAll('.scene'));
+const totalScenes=scenes.length;
+const durations=[7,8,8,8,7,7];
+const overlay=document.getElementById('cover-overlay');
+const progressFill=document.getElementById('progress-fill');
+const stepIndicator=document.getElementById('step-indicator');
+const phaseLabel=document.getElementById('phase-label');
+const playCenterBtn=document.getElementById('play-center');
+const btnPlay=document.getElementById('btn-play');
+const btnPrev=document.getElementById('btn-prev');
+const btnNext=document.getElementById('btn-next');
+const dotsContainer=document.getElementById('step-dots');
+
+let currentIdx=-1,isPlaying=false,timerId=null,timerStart=null,timerRemaining=0,currentTimeline=null;
+
+for(let i=0;i<totalScenes;i++){
+  var dot=document.createElement('span');dot.className='step-dot';
+  dot.title='步骤 '+(i+1);dot.addEventListener('click',function(idx){return function(){goTo(idx);};}(i));
+  dotsContainer.appendChild(dot);
+}
+const dots=Array.from(dotsContainer.children);
+
+function resetScene(scene){
+  ['step-ring','scene-label','scene-sub','metric-badge',
+   's01-brand','s01-bg','s01-lines','s01-modules','s01-mod','s01-mod-accent',
+   's02-loop','s02-node','s02-ncir','s02-arrows','s02-arr','s02-arrp','s02-desc',
+   's03-input','s03-chk','s03-arrow','s03-engine','s03-kg','s03-gn','s03-output','s03-bar',
+   's04-stg','s04-arr','s04-nerbox','s04-fuse',
+   's05-networks','s05-infer','s05-infnode','s05-metrics-card',
+   's06-left','s06-right','s06-lgrp','s06-layer','s06-layer-accent','s06-flow-pipe','s06-flownode','s06-flowarr'
+  ].forEach(function(c){scene.querySelectorAll('.'+c).forEach(function(el){el.style.opacity='';el.style.transform='';el.style.boxShadow='';});});
+}
+
+function updateInfo(){
+  if(currentIdx<0)return;
+  stepIndicator.textContent=String(currentIdx+1).padStart(2,'0');
+  phaseLabel.textContent=scenes[currentIdx].dataset.phase||'';
+  dots.forEach(function(d,i){d.classList.remove('active','past');if(i<currentIdx)d.classList.add('past');if(i===currentIdx)d.classList.add('active');});
+}
+
+function updateProgress(){
+  if(currentIdx<0)return;
+  var total=durations[currentIdx]*1000,elapsed=total-timerRemaining;
+  progressFill.style.width=Math.min(100,Math.max(0,(elapsed/total)*100))+'%';
+}
+
+function activateScene(idx){
+  if(currentTimeline){currentTimeline.pause();currentTimeline=null;}
+  scenes.forEach(function(s,i){if(i!==idx){s.classList.remove('active');resetScene(s);}});
+  var scene=scenes[idx];scene.classList.add('active');scene.offsetHeight;
+  if(sceneAnimators[idx]){
+    currentTimeline=sceneAnimators[idx](scene);
+    if(currentTimeline){currentTimeline.finished.then(function(){
+      if(isPlaying&&timerRemaining>1000){timerRemaining=1000;updateProgress();}
+    });}
+  }
+  updateInfo();updateProgress();
+}
+
+function clearTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
+function startTimer(ms){clearTimer();timerRemaining=ms;timerStart=Date.now();updateProgress();
+  timerId=setInterval(function(){var e=Date.now()-timerStart;timerRemaining=Math.max(0,ms-e);updateProgress();if(timerRemaining<=0){clearTimer();nextScene();}},50);}
+
+function nextScene(){if(currentIdx>=totalScenes-1){pause();return;}goTo(currentIdx+1);}
+function prevScene(){if(currentIdx<=0)return;goTo(currentIdx-1);}
+
+function goTo(idx){
+  if(idx<0||idx>=totalScenes||idx===currentIdx)return;
+  overlay.classList.add('active');
+  setTimeout(function(){currentIdx=idx;activateScene(idx);
+    setTimeout(function(){overlay.classList.remove('active');},100);
+    if(isPlaying){startTimer(durations[idx]*1000);}else{progressFill.style.width='0%';}},600);
+}
+
+function play(){
+  if(isPlaying)return;isPlaying=true;btnPlay.innerHTML='&#9208;';btnPlay.classList.add('active-ctrl');playCenterBtn.classList.add('hidden');
+  if(currentIdx<0){goTo(0);setTimeout(function(){if(isPlaying)startTimer(durations[currentIdx]*1000);},700);}
+  else{if(currentIdx===totalScenes-1)goTo(0);if(currentTimeline)currentTimeline.play();
+    setTimeout(function(){if(isPlaying&&currentIdx>=0)startTimer(durations[currentIdx]*1000);},650);}
+}
+
+function pause(){
+  if(!isPlaying)return;isPlaying=false;clearTimer();if(currentTimeline)currentTimeline.pause();
+  btnPlay.innerHTML='&#9654;';btnPlay.classList.remove('active-ctrl');playCenterBtn.classList.remove('hidden');
+}
+
+function togglePlay(){if(isPlaying)pause();else play();}
+function startPlay(){play();}
+
+btnPlay.addEventListener('click',togglePlay);
+playCenterBtn.addEventListener('click',startPlay);
+btnPrev.addEventListener('click',function(){var wp=isPlaying;if(wp)pause();prevScene();if(wp){setTimeout(function(){if(currentIdx>=0){isPlaying=true;btnPlay.innerHTML='&#9208;';btnPlay.classList.add('active-ctrl');if(currentTimeline)currentTimeline.play();startTimer(durations[currentIdx]*1000);}},650);}});
+btnNext.addEventListener('click',function(){var wp=isPlaying;if(wp){pause();goTo(Math.min(currentIdx+1,totalScenes-1));setTimeout(function(){if(currentIdx>=0){isPlaying=true;btnPlay.innerHTML='&#9208;';btnPlay.classList.add('active-ctrl');if(currentTimeline)currentTimeline.play();startTimer(durations[currentIdx]*1000);}},650);}else{nextScene();}});
+document.addEventListener('keydown',function(e){if(e.code==='Space'){e.preventDefault();togglePlay();}else if(e.code==='ArrowRight'){e.preventDefault();btnNext.click();}else if(e.code==='ArrowLeft'){e.preventDefault();btnPrev.click();}});
+
+playCenterBtn.classList.remove('hidden');updateInfo();
+})();
+</script>
+</body>
+</html>

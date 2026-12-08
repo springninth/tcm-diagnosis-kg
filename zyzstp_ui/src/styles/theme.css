@@ -1,0 +1,373 @@
+:root {
+  --theme-primary: #3A5F43;
+  --theme-primary-deep: #1A2B20;
+  --theme-primary-light: #eaf2ec;
+  --theme-accent: #5b9a6e;
+  --theme-gold: #B8A070;
+  --theme-tech: #2dd4a4;
+  --theme-bg: #f7f4eb;
+  --theme-paper: #FDFBF5;
+  --theme-bronze: #5A3D2B;
+  --theme-cinnabar: #8A2B2B;
+
+  --el-color-primary: #3A5F43;
+  --el-color-primary-light-1: #4d7055;
+  --el-color-primary-light-2: #608167;
+  --el-color-primary-light-3: #739479;
+  --el-color-primary-light-4: #86a78c;
+  --el-color-primary-light-5: #99ba9f;
+  --el-color-primary-light-6: #accdb3;
+  --el-color-primary-light-7: #bfe0c7;
+  --el-color-primary-light-8: #d2f0db;
+  --el-color-primary-light-9: #eaf2ec;
+  --el-color-primary-dark-2: #2a4a32;
+
+  --el-color-success: #3A5F43;
+  --el-color-success-light-9: #eaf2ec;
+
+  --font-heading: 'STXingkai', 'STKaiti', 'KaiTi', '楷体', 'Noto Serif SC', serif;
+  --font-body: 'STKaiti', 'KaiTi', 'Microsoft YaHei', serif;
+}
+
+/* ==================== 中医风字体层级 ==================== */
+
+h1, h2, .el-dialog__title {
+  font-family: var(--font-heading) !important;
+  letter-spacing: 2px;
+}
+
+.el-card__header,
+.el-descriptions__title,
+.el-statistic__head {
+  font-family: var(--font-heading) !important;
+  letter-spacing: 1px;
+}
+
+/* ==================== 全局背景质感 ==================== */
+
+body {
+  background-color: var(--theme-bg, #f7f4eb);
+}
+
+/* ==================== Element Plus 主色覆盖 ==================== */
+
+.el-button--primary {
+  --el-button-bg-color: var(--theme-primary);
+  --el-button-border-color: var(--theme-primary);
+  --el-button-hover-bg-color: var(--theme-accent);
+  --el-button-hover-border-color: var(--theme-accent);
+  --el-button-active-bg-color: var(--theme-primary-deep);
+  --el-button-active-border-color: var(--theme-primary-deep);
+}
+
+.el-menu--horizontal > .el-menu-item.is-active,
+.el-menu-item.is-active {
+  color: var(--theme-primary) !important;
+}
+
+.el-tabs__item.is-active {
+  color: var(--theme-primary) !important;
+}
+
+.el-tabs__active-bar {
+  background-color: var(--theme-primary) !important;
+}
+
+.el-link--primary,
+.el-link--primary:hover {
+  color: var(--theme-primary);
+}
+
+.el-switch.is-checked .el-switch__core {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.el-checkbox__input.is-checked .el-checkbox__inner {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.el-radio__input.is-checked .el-radio__inner {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  background-color: var(--theme-primary) !important;
+}
+
+.el-table .el-table__row:hover > td {
+  background-color: var(--theme-primary-light) !important;
+}
+
+.el-tag--primary {
+  --el-tag-bg-color: var(--el-color-primary-light-9);
+  --el-tag-border-color: var(--el-color-primary-light-7);
+  --el-tag-text-color: var(--theme-primary);
+}
+
+.el-input__wrapper:focus-within,
+.el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--theme-primary) inset !important;
+}
+
+.el-select .el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 1px var(--theme-primary) inset !important;
+}
+
+.el-step__head.is-finish .el-step__icon {
+  color: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.el-step__head.is-finish .el-step__line {
+  background-color: var(--theme-primary);
+}
+
+.el-step__title.is-finish {
+  color: var(--theme-primary);
+}
+
+.el-step__head.is-process .el-step__icon {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.el-loading-spinner .el-loading-text {
+  color: var(--theme-primary);
+}
+
+.el-loading-spinner .path {
+  stroke: var(--theme-primary);
+}
+
+/* ==================== 滚动条 ==================== */
+
+::-webkit-scrollbar-thumb {
+  background-color: #8cc4a7;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--theme-accent);
+}
+
+/* ==================== 中医风卡片装饰（暖纸古风） ==================== */
+
+.el-card {
+  border: 1px solid #d4ccc0 !important;
+  border-radius: 4px !important;
+  position: relative;
+  overflow: visible !important;
+  background: var(--theme-paper, #FDFBF5) !important;
+  box-shadow: 0 2px 10px rgba(60, 40, 20, 0.08) !important;
+}
+
+/* 顶部古铜色装饰条 */
+.el-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    var(--theme-bronze) 15%,
+    var(--theme-primary) 50%,
+    var(--theme-bronze) 85%,
+    transparent 100%);
+  z-index: 2;
+}
+
+/* 右下角祥云纹 */
+.el-card::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M85 70c0-8.3-6.7-15-15-15-4.1 0-7.9 1.7-10.6 4.4C56.7 56.7 52.9 55 48.8 55c-8.3 0-15 6.7-15 15 0 1.7.3 3.3.8 4.8C28.3 76.5 24 82 24 88.5c0 3 2.5 5.5 5.5 5.5h51c3 0 5.5-2.5 5.5-5.5 0-6.5-4.3-12-10.8-13.7.5-1.5.8-3.1.8-4.8z' fill='%231A2B20'/%3E%3Ccircle cx='25' cy='30' r='18' fill='none' stroke='%231A2B20' stroke-width='2'/%3E%3Ccircle cx='75' cy='25' r='12' fill='none' stroke='%231A2B20' stroke-width='2'/%3E%3Cpath d='M25 30c10-15 30-15 40 0' fill='none' stroke='%231A2B20' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: contain;
+  pointer-events: none;
+}
+
+.el-card .el-card__header {
+  border-bottom: 1px solid #e0d8c8 !important;
+  color: var(--theme-primary-deep);
+  font-weight: 600;
+  background: linear-gradient(180deg, rgba(247, 244, 235, 0.8) 0%, transparent 100%);
+}
+
+/* ==================== 页面标题中医纹样 ==================== */
+
+.page-head {
+  position: relative;
+  padding-left: 18px;
+}
+
+/* 左侧竖向装饰线 */
+.page-head::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 4px;
+  background: linear-gradient(180deg,
+    var(--theme-gold),
+    var(--theme-primary) 40%,
+    var(--theme-primary-deep) 70%,
+    var(--theme-gold));
+  border-radius: 1px;
+}
+
+/* 左侧装饰线上方祥云点缀 */
+.page-head::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  background: var(--theme-gold);
+  border-radius: 50%;
+  opacity: 0.7;
+}
+
+.page-head h1,
+.eyebrow + h1 {
+  font-family: var(--font-heading) !important;
+  color: var(--theme-primary-deep);
+  letter-spacing: 3px;
+  position: relative;
+  display: inline-block;
+}
+
+.page-head h1::after,
+.eyebrow + h1::after {
+  content: '';
+  display: block;
+  width: 70%;
+  height: 2px;
+  margin-top: 6px;
+  background: linear-gradient(90deg,
+    var(--theme-gold),
+    var(--theme-primary) 60%,
+    transparent);
+  border-radius: 1px;
+}
+
+/* 标题区统计标签中医风 */
+.page-head .el-tag,
+h1 + .el-tag {
+  border-radius: 2px !important;
+  letter-spacing: 1px;
+}
+
+/* ==================== el-dialog 中医风标题 ==================== */
+
+.el-dialog {
+  border-radius: 4px !important;
+  border: 1px solid #c8ddd0 !important;
+}
+
+.el-dialog__header {
+  border-bottom: 2px solid var(--theme-primary-light);
+  padding-bottom: 16px !important;
+  position: relative;
+  background: linear-gradient(180deg, rgba(232, 245, 238, 0.5) 0%, transparent 100%);
+}
+
+.el-dialog__header::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 20px;
+  width: 60px;
+  height: 2px;
+  background: var(--theme-gold);
+}
+
+/* ==================== 表格头部中医风 ==================== */
+
+.el-table th.el-table__cell {
+  background-color: #eaf5ee !important;
+  color: var(--theme-primary-deep) !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 600 !important;
+  letter-spacing: 1px;
+}
+
+/* ==================== 面包屑主色适配 ==================== */
+
+.el-breadcrumb__inner.is-link:hover,
+.el-breadcrumb__inner a:hover {
+  color: var(--theme-primary) !important;
+}
+
+/* ==================== 回形纹装饰带 ==================== */
+
+.main-content::before {
+  content: '';
+  display: block;
+  height: 2px;
+  margin-bottom: 16px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      var(--theme-gold) 0px,
+      var(--theme-gold) 6px,
+      transparent 6px,
+      transparent 10px,
+      var(--theme-primary) 10px,
+      var(--theme-primary) 16px,
+      transparent 16px,
+      transparent 20px
+    );
+  opacity: 0.35;
+}
+
+/* ==================== el-tag 中方化 ==================== */
+
+.el-tag {
+  border-radius: 2px !important;
+}
+
+.el-tag--success {
+  background-color: #e8f5ee !important;
+  border-color: #8cc4a7 !important;
+  color: #1a6e4a !important;
+}
+
+.el-tag--warning {
+  background-color: #fdf6e8 !important;
+  border-color: #d4b87a !important;
+  color: #8b6914 !important;
+}
+
+/* ==================== el-button 中方化 ==================== */
+
+.el-button {
+  border-radius: 2px !important;
+  letter-spacing: 0.5px;
+}
+
+/* ==================== el-input 中方化 ==================== */
+
+.el-input__wrapper {
+  border-radius: 2px !important;
+}
+
+.el-textarea__inner {
+  border-radius: 2px !important;
+}
+
+/* ==================== el-select 中方化 ==================== */
+
+.el-select .el-input__wrapper {
+  border-radius: 2px !important;
+}

@@ -1,0 +1,122 @@
+# =========================================
+# 中医临床教学与智能诊疗一体化云平台 - 统一配置
+# =========================================
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: zyzstp-cloud
+
+  # 多环境配置
+  profiles:
+    active: dev
+
+  # 数据源配置 (Druid连接池)
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/zyzstp_cloud?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: ${DB_PASSWORD:CHANGE_ME}
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 1 FROM DUAL
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: true
+      max-pool-prepared-statement-per-connection-size: 20
+
+  # Redis 缓存配置
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password:
+      database: 0
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms
+
+  # 文件上传配置 (医案附件)
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 100MB
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: org.blsys.zyzstp.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT 配置
+jwt:
+  secret: ${JWT_SECRET:replace-with-a-secret-at-least-32-characters}
+  expiration: 86400000
+  header: Authorization
+  token-prefix: "Bearer "
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    org.blsys.zyzstp: DEBUG
+    com.baomidou.mybatisplus: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n"
+  file:
+    name: logs/zyzstp-cloud.log
+    max-size: 100MB
+    max-history: 30
+
+# 医教研一体化业务配置
+app:
+  cors:
+    allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
+  # 医案脱敏配置
+  case-anonymization:
+    enabled: true
+    mask-patient-name: true
+    mask-phone: true
+    mask-id-card: true
+
+  # 文件存储路径
+  storage:
+    upload-path: ./uploads/
+    case-attachment-path: ./uploads/cases/
+
+  # 知识图谱数据路径
+  knowledge-graph:
+    csv-path: ./data/knowledge_graph.csv
+    sync-on-startup: false
+
+# DeepSeek AI 配置（虚拟诊室AI病人扮演）
+ai:
+  deepseek:
+    enabled: true
+    base-url: https://api.deepseek.com
+    api-key: ${DEEPSEEK_API_KEY:YOUR_API_KEY}
+    model: deepseek-chat
+    timeout-ms: 30000
+    max-history: 20
